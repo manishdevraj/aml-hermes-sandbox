@@ -1,0 +1,24 @@
+# Example Hermes Agent configuration for aml-hermes-sandbox
+# Copy to ~/.hermes/config.yaml and customize without committing secrets.
+
+agent:
+  name: aml-triage-hermes
+  skills_dir: /app/playbooks
+  max_turns: 6
+  max_tool_calls: 8
+
+mcp_servers:
+  aml_sandbox:
+    transport: stdio
+    command: python3
+    args:
+      - /app/server.py
+    env:
+      AML_DB_PATH: /app/db/aml_sandbox.db
+      AML_AUDIT_PATH: /app/audit/audit.jsonl
+      # Fail-closed: explicitly list authorized case IDs at runtime
+      ALLOWED_CASE_IDS: "${ALLOWED_CASE_IDS}"
+
+model:
+  default: gemini:gemini-helium
+  thinking_level: MEDIUM

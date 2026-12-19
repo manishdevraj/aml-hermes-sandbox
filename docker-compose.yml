@@ -1,0 +1,26 @@
+services:
+  hermes-aml-sandbox:
+    image: nousresearch/hermes-agent:v0.2.0
+    container_name: aml-hermes-sandbox
+    # Preserve default Hermes s6-overlay /init entrypoint (do not override entrypoint)
+    ports:
+      - "127.0.0.1:9119:9119"
+    environment:
+      HERMES_UID: "${HERMES_UID:-1000}"
+      HERMES_GID: "${HERMES_GID:-1000}"
+      AML_DB_PATH: "/app/db/aml_sandbox.db"
+      AML_AUDIT_PATH: "/app/audit/audit.jsonl"
+      ALLOWED_CASE_IDS: "${ALLOWED_CASE_IDS:-}"
+    volumes:
+      - ~/.hermes:/opt/data
+      - ./db:/app/db:ro
+      - ./audit:/app/audit:rw
+      - ./playbooks:/app/playbooks:ro
+      - ./server.py:/app/server.py:ro
+      - ./gate.py:/app/gate.py:ro
+      - ./audit.py:/app/audit.py:ro
+      - ./init_db.py:/app/init_db.py:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
