@@ -1,0 +1,14 @@
+[project]
+name = "aml-hermes-sandbox"
+version = "0.1.0"
+description = "Isolated Anti-Money Laundering (AML) compliance sandbox with fail-closed MCP/gate enforcement and hash-chained auditing."
+requires-python = ">=3.11"
+dependencies = [
+    "fastmcp",
+    "google-genai>=2.34.0",
+    "httpx",
+    "pytest",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
