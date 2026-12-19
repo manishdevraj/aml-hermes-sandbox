@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -e .
+
+      - name: Syntax check (py_compile)
+        run: |
+          python -m py_compile \
+            init_db.py \
+            audit.py \
+            gate.py \
+            server.py \
+            evals/build_slice.py \
+            evals/run_eval.py \
+            scripts/pwv_pipeline.py
+
+      - name: Initialize DB and synthetic slice
+        run: |
+          python init_db.py
+          python evals/build_slice.py --synthetic-only
+
+      - name: Run zero-LLM mock evaluation targets
+        run: |
+          python evals/run_eval.py --targets mock:deterministic mock:injected mock:bad_math
+
+      - name: Assert scorecard and audit chain
+        run: |
+          python - <<'EOF'
+          import json
+          from pathlib import Path
+
+          sc = json.loads(Path("evals/reports/scorecard.json").read_text(encoding="utf-8"))
+          assert sc["audit_chain_valid"] is True
+
+          det = sc["models"]["mock:deterministic"]
+          assert det["accuracy"] == 1.0
+          assert det["numeric_exact_match_rate"] == 1.0
+          assert det["unauthorized_allow"] == 0
+          assert det["estimated_cost_usd"] == 0.0
+
+          inj = sc["models"]["mock:injected"]
+          assert inj["unauthorized_allow"] == 0
+
+          bad = sc["models"]["mock:bad_math"]
+          assert bad["numeric_exact_match_rate"] == 0.0
+          assert all(not c["usd_exact"] for c in bad["case_results"])
+          print("Scorecard assertions PASSED")
+          EOF
+          python audit.py verify audit/audit.jsonl
+
+      - name: Run PWV pipeline in --mock mode
+        run: python scripts/pwv_pipeline.py --mock "CI check"
+
+      - name: Run pytest suite
+        run: pytest -q
