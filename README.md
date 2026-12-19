@@ -83,3 +83,5 @@ python3 evals/run_eval.py --mode live --limit 2 --models gemini:gemini-helium
 - `HERMES_UID` / `HERMES_GID` user mapping, `cap_drop: [ALL]`, `no-new-privileges:true`.
 - Loopback-only dashboard port `127.0.0.1:9119:9119`.
 - Separate mounts: `~/.hermes:/opt/data`, `./db:/app/db:ro`, `./playbooks:/app/playbooks:ro`, `./audit:/app/audit:rw`.
+
+For full step-by-step Hermes + Docker plumbing instructions, see [docs/HERMES_SETUP.md](docs/HERMES_SETUP.md).
