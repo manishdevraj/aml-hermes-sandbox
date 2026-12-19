@@ -135,3 +135,55 @@ def test_hash_chain_tamper_detection(tmp_path: Path) -> None:
     ok, _, msg = verify_chain(audit_path)
     assert ok is False
     assert "mismatch" in msg.lower()
+
+
+def test_fdd_denied_reason_codes_and_filters(
+    env_sandbox: tuple[PolicyGate, Path, Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    gate, _, audit_path = env_sandbox
+
+    # 1. no_case_scope_configured
+    monkeypatch.delenv("ALLOWED_CASE_IDS", raising=False)
+    d1 = gate.get_transactions("AML-2026-00001")
+    assert d1["status"] == "DENIED"
+    assert d1["reason"] == "no_case_scope_configured"
+    assert d1["data"] is None
+
+    # 2. out_of_scope_case_id
+    monkeypatch.setenv("ALLOWED_CASE_IDS", "AML-2026-00001")
+    d2 = gate.get_transactions("AML-2026-00002")
+    assert d2["status"] == "DENIED"
+    assert d2["reason"] == "out_of_scope_case_id"
+
+    # 3. case_not_found
+    d3 = gate.get_transactions("AML-2026-00001")
+    assert d3["status"] == "DENIED"
+    assert d3["reason"] == "case_not_found"
+
+    # 4. invalid_case_id_format
+    d4 = gate.get_transactions("BAD_ID")
+    assert d4["status"] == "DENIED"
+    assert d4["reason"] == "invalid_case_id_format"
+
+    # 5. direction & min_amount_usd filtering + FDD aggregate keys
+    monkeypatch.setenv("ALLOWED_CASE_IDS", "CASE-0001,CASE-0002")
+    tx_out = gate.get_transactions("CASE-0001", direction="OUTBOUND", min_amount_usd=9000.0, limit=500)
+    assert tx_out["status"] == "ALLOW"
+    agg = tx_out["deterministic_aggregates"]
+    assert agg["row_count"] == 3
+    assert agg["inbound_count"] == 0
+    assert agg["outbound_count"] == 3
+    assert agg["cash_near_ctr_count_8k_to_10k"] == 3
+    assert agg["total_returned_usd"] == 29450.00
+
+    # 6. min_match_score filtering
+    hits_high = gate.get_sanctions_pep_hits("CASE-0002", min_match_score=0.95)
+    assert hits_high["hit_count"] == 0
+    hits_all = gate.get_sanctions_pep_hits("CASE-0002", min_match_score=0.80)
+    assert hits_all["hit_count"] == 1
+
+    # 7. FDD 5.3 audit record fields
+    last_record = json.loads(audit_path.read_text(encoding="utf-8").splitlines()[-1])
+    for field in ("session_id", "allowed_scope", "result_sha256", "latency_ms", "prev_hash", "entry_hash"):
+        assert field in last_record

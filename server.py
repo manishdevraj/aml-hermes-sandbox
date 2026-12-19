@@ -36,22 +36,41 @@ def _get_gate() -> PolicyGate:
 mcp = FastMCP("aml-hermes-sandbox")
 
 
-@mcp.tool()
-def get_transactions(case_id: str, limit: int = 50, offset: int = 0) -> dict[str, Any]:
+_RO_ANNOTATIONS = {
+    "readOnlyHint": True,
+    "destructiveHint": False,
+    "openWorldHint": False,
+}
+
+
+@mcp.tool(annotations=_RO_ANNOTATIONS)
+def get_transactions(
+    case_id: str,
+    direction: str = "ALL",
+    min_amount_usd: float = 0.0,
+    limit: int = 50,
+    offset: int = 0,
+) -> dict[str, Any]:
     """Fetch bounded transactions and deterministic aggregates for an authorized case_id."""
-    return _get_gate().get_transactions(case_id=case_id, limit=limit, offset=offset)
+    return _get_gate().get_transactions(
+        case_id=case_id,
+        direction=direction,
+        min_amount_usd=min_amount_usd,
+        limit=limit,
+        offset=offset,
+    )
 
 
-@mcp.tool()
+@mcp.tool(annotations=_RO_ANNOTATIONS)
 def get_kyc_profile(case_id: str) -> dict[str, Any]:
-    """Fetch KYC profile and volume utilization aggregates for an authorized case_id."""
+    """Fetch KYC profile, beneficial owners, and volume utilization aggregates for an authorized case_id."""
     return _get_gate().get_kyc_profile(case_id=case_id)
 
 
-@mcp.tool()
-def get_sanctions_pep_hits(case_id: str) -> dict[str, Any]:
+@mcp.tool(annotations=_RO_ANNOTATIONS)
+def get_sanctions_pep_hits(case_id: str, min_match_score: float = 0.0) -> dict[str, Any]:
     """Fetch sanctions/PEP screening hits and match aggregates for an authorized case_id."""
-    return _get_gate().get_sanctions_pep_hits(case_id=case_id)
+    return _get_gate().get_sanctions_pep_hits(case_id=case_id, min_match_score=min_match_score)
 
 
 if __name__ == "__main__":

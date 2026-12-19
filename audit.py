@@ -46,7 +46,12 @@ class AuditLogger:
         params: dict[str, Any] | None = None,
         row_count: int = 0,
         error: str | None = None,
+        allowed_scope: list[str] | None = None,
+        result_sha256: str | None = None,
+        latency_ms: float | None = None,
     ) -> dict[str, Any]:
+        import os
+
         prev_seq, prev_hash = self._last_state()
         seq = prev_seq + 1
         audit_event_id = f"evt_{seq:06d}"
@@ -55,11 +60,15 @@ class AuditLogger:
             "audit_event_id": audit_event_id,
             "seq": seq,
             "timestamp": datetime.now(timezone.utc).isoformat(),
+            "session_id": os.environ.get("AUDIT_SESSION_ID", "sandbox-run-001"),
             "tool": tool,
             "case_id": case_id,
+            "allowed_scope": allowed_scope if allowed_scope is not None else [],
             "decision": decision,
             "params_hash": params_hash,
             "row_count": row_count,
+            "result_sha256": result_sha256 or _canonical_hash({}),
+            "latency_ms": round(latency_ms, 3) if latency_ms is not None else 0.0,
             "error": error,
             "prev_hash": prev_hash,
         }

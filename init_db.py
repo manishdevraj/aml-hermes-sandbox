@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS kyc_profiles (
     occupation_or_industry TEXT NOT NULL,
     declared_annual_volume_usd REAL NOT NULL,
     kyc_notes TEXT NOT NULL DEFAULT '',
+    beneficial_owners_json TEXT NOT NULL DEFAULT '[]',
     updated_at TEXT NOT NULL
 );
 
@@ -44,7 +45,8 @@ CREATE TABLE IF NOT EXISTS cases (
     status TEXT NOT NULL CHECK (status IN ('OPEN', 'IN_TRIAGE', 'CLOSED')),
     created_at TEXT NOT NULL,
     as_of_timestamp TEXT NOT NULL,
-    dataset_version TEXT NOT NULL
+    dataset_version TEXT NOT NULL,
+    linked_case_ids_json TEXT NOT NULL DEFAULT '[]'
 );
 
 CREATE TABLE IF NOT EXISTS transactions (
@@ -175,11 +177,16 @@ def init_database(
                 BASELINE_METADATA,
             )
             conn.executemany(
-                "INSERT OR IGNORE INTO kyc_profiles VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT OR IGNORE INTO kyc_profiles "
+                "(customer_id, full_name, entity_type, risk_tier, kyc_status, country, "
+                "occupation_or_industry, declared_annual_volume_usd, kyc_notes, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 BASELINE_KYC,
             )
             conn.executemany(
-                "INSERT OR IGNORE INTO cases VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT OR IGNORE INTO cases "
+                "(case_id, customer_id, alert_type, severity, status, created_at, as_of_timestamp, dataset_version) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 BASELINE_CASES,
             )
             conn.executemany(
