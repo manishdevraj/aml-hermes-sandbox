@@ -1,6 +1,7 @@
 # Environments & secrets
 .env
 .env.*
+!.env.example
 *.key
 *.pem
 
@@ -23,7 +24,8 @@ evals/reports/*.json
 evals/reports/*.md
 !evals/reports/.gitkeep
 
-# PWV scratch/handoff artifacts
+# Hermes runtime state & PWV scratch/handoff artifacts
+hermes-data/
 .pwv/
 
 # Python caches & test artifacts

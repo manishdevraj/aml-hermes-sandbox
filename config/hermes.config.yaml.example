@@ -1,24 +1,54 @@
-# Example Hermes Agent configuration for aml-hermes-sandbox
-# Copy to ~/.hermes/config.yaml and customize without committing secrets.
+# Hardened Hermes Agent configuration for aml-hermes-sandbox
+# Copy to ${HERMES_HOME_DIR}/config.yaml without committing secrets.
 
-agent:
-  name: aml-triage-hermes
-  skills_dir: /app/playbooks
-  max_turns: 6
-  max_tool_calls: 8
+provider:
+  # Native Google AI Studio Gemini endpoint (uses GEMINI_API_KEY from env;
+  # no legacy /openai base_url override).
+  name: google_ai_studio
+  api_key_env: GEMINI_API_KEY
+
+model:
+  default: gemini-4-hydrogen
+  # Complex / adversarial triage override:
+  #   gemini-4-carbon
+  # High-volume noise / pre-filter fallback:
+  #   gemini-3.5-flash-lite
+
+skills:
+  directories:
+    - /app/playbooks
+  # Disable autonomous runtime skill creation / auto-mutation so playbooks/ stays Git-controlled.
+  auto_create: false          # verify key in installed Hermes version
+  auto_mutate: false          # verify key in installed Hermes version
+
+security:
+  sanitize_outputs: true      # verify key in installed Hermes version
+  tirith_enabled: true        # verify key in installed Hermes version
+  tool_loop_guardrails:
+    hard_stop_enabled: true   # verify key in installed Hermes version
+    max_turns: 6              # verify key in installed Hermes version
+    max_tool_calls: 8         # verify key in installed Hermes version
+
+tools:
+  # Disable host shell execution and broad filesystem write tools so all
+  # compliance evidence flows strictly through mcp_servers.aml_evidence.
+  disable:                    # verify key in installed Hermes version
+    - shell
+    - bash
+    - execute_command
+    - write_file
+    - edit_file
+    - delete_file
 
 mcp_servers:
-  aml_sandbox:
+  aml_evidence:
     transport: stdio
     command: python3
     args:
       - /app/server.py
     env:
-      AML_DB_PATH: /app/db/aml_sandbox.db
-      AML_AUDIT_PATH: /app/audit/audit.jsonl
-      # Fail-closed: explicitly list authorized case IDs at runtime
+      AML_DB_PATH: "/app/db/aml_sandbox.db"
+      AML_AUDIT_PATH: "/app/audit/audit.jsonl"
+      # Fail-closed if unset or empty in process env
       ALLOWED_CASE_IDS: "${ALLOWED_CASE_IDS}"
-
-model:
-  default: gemini:gemini-helium
-  thinking_level: MEDIUM
+      AUDIT_SESSION_ID: "${AUDIT_SESSION_ID:-sandbox-run-001}"

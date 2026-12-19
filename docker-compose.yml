@@ -1,26 +1,65 @@
 services:
   hermes-aml-sandbox:
-    image: nousresearch/hermes-agent:v0.2.0
+    # Pin to an explicit release tag or immutable SHA-256 digest before running.
+    # Replace v2026.x.x with the exact verified release tag (never use :latest).
+    image: nousresearch/hermes-agent:v2026.x.x
     container_name: aml-hermes-sandbox
-    # Preserve default Hermes s6-overlay /init entrypoint (do not override entrypoint)
-    ports:
-      - "127.0.0.1:9119:9119"
+
+    # Preserve the container's default s6-overlay /init entrypoint.
+    # Do NOT override `entrypoint:` so s6-overlay initializes UID/GID and services cleanly.
+
+    # Run a SINGLE gateway instance against /opt/data.
+    # WARNING: Never run two containers sharing the same /opt/data volume simultaneously.
+
+    env_file:
+      - path: .env
+        required: false
+
     environment:
-      HERMES_UID: "${HERMES_UID:-1000}"
-      HERMES_GID: "${HERMES_GID:-1000}"
-      AML_DB_PATH: "/app/db/aml_sandbox.db"
-      AML_AUDIT_PATH: "/app/audit/audit.jsonl"
+      HERMES_UID: "${HERMES_UID:-10000}"
+      HERMES_GID: "${HERMES_GID:-10000}"
       ALLOWED_CASE_IDS: "${ALLOWED_CASE_IDS:-}"
+      AUDIT_SESSION_ID: "${AUDIT_SESSION_ID:-sandbox-run-001}"
+
+    ports:
+      # Strictly bind dashboard to loopback. For remote access, use Tailscale or:
+      #   ssh -L 9119:localhost:9119 <host>
+      # NOTE: HERMES_DASHBOARD_INSECURE is deprecated and must not be relied on.
+      - "127.0.0.1:9119:9119"
+
     volumes:
-      - ~/.hermes:/opt/data
+      # Separate host directories:
+      # - Do NOT mount over /opt/hermes.
+      # - Do NOT add file-level bind mounts inside /opt/data (avoids UID 10000 chown errors).
+      - ${HERMES_HOME_DIR:-./hermes-data}:/opt/data:rw
       - ./db:/app/db:ro
-      - ./audit:/app/audit:rw
       - ./playbooks:/app/playbooks:ro
+      - ./audit:/app/audit:rw
+      # Mount gateway/server code read-only under /app/ rather than building a wrapper
+      # Dockerfile; this keeps runtime code immutable while allowing fast Git-tracked updates.
       - ./server.py:/app/server.py:ro
       - ./gate.py:/app/gate.py:ro
       - ./audit.py:/app/audit.py:ro
-      - ./init_db.py:/app/init_db.py:ro
+      # Never mount /var/run/docker.sock or expose the host root filesystem.
+
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    # If s6-overlay /init requires privilege-drop capabilities at startup for UID/GID
+    # mapping, add only the minimal required set:
+    # cap_add:
+    #   - CHOWN
+    #   - SETUID
+    #   - SETGID
+    #   - DAC_OVERRIDE
+
+    pids_limit: 256
+    cpus: "1.5"
+    mem_limit: "2g"
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
